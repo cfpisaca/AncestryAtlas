@@ -49,14 +49,19 @@
 //      side of the enclave happens to face open water instead of the big
 //      neighbor's own territory.
 //
-// 3. Per-cluster, not per-country, for the genuinely-isolated case. A
-//    country's own islands are grouped by single-linkage clustering (any
-//    two parts within 50px merge) before sizing an oval — so Kiribati,
-//    whose Gilbert/Phoenix/Line groups are genuinely thousands of km apart
-//    (and whose combined bounding box measures 1248px wide purely from
-//    crossing the antimeridian), gets three separate, sensibly-sized ovals
-//    instead of one undersized dot or one absurdly large circle. Everything
-//    else isolated happens to be compact enough to stay a single cluster.
+// 3. One oval per country, always — even for the genuinely-isolated case.
+//    A country's own islands are grouped by single-linkage clustering (any
+//    two parts within 50px merge) first, so a single stray islet on the far
+//    side of the map can't drag the oval's size or position toward open
+//    ocean; then only the cluster holding the most total land area is kept.
+//    This is why Kiribati — whose Gilbert/Phoenix/Line groups are genuinely
+//    thousands of km apart, and whose combined bounding box measures 1248px
+//    wide purely from crossing the antimeridian — still gets exactly one
+//    oval, sized and placed from its Gilbert Islands group alone (the most
+//    land and the capital, Tarawa), rather than either three separate ovals
+//    or one dot/circle that tries to average three places at once. Every
+//    other isolated country in this list happens to be a single cluster
+//    already, so this only visibly changes Kiribati.
 //
 // cx/cy/rx/ry are in WorldMap2D's own projected pixel space (geoNaturalEarth1
 // fitSize([1280, 666], Sphere) — see WIDTH/HEIGHT there). Oval rx/ry come
@@ -80,9 +85,7 @@ export interface IslandBlob {
 
 export const ISLAND_BLOBS: IslandBlob[] = [
   { name: 'Seychelles', cx: 821.68, cy: 361.88, rx: 21.98, ry: 15.24 },
-  { name: 'Kiribati', cx: 1255.66, cy: 332.02, rx: 16.93, ry: 15.94 },
   { name: 'Kiribati', cx: 86.92, cy: 346.87, rx: 20.7, ry: 37.3 },
-  { name: 'Kiribati', cx: 26, cy: 348.34, rx: 9.98, ry: 7.99 },
   { name: 'Marshall Islands', cx: 1239.54, cy: 298.08, rx: 13.77, ry: 15.06 },
   { name: 'Cape Verde', cx: 555.71, cy: 267.09, rx: 8.66, ry: 8.91 },
   { name: 'Tonga', cx: 27.04, cy: 409.22, rx: 8.64, ry: 16.16 },
