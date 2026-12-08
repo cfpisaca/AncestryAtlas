@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { geoNaturalEarth1, geoPath, select, zoom, zoomIdentity } from 'd3'
 import { feature } from 'topojson-client'
 import type { GeometryCollection, Topology } from 'topojson-specification'
+import { ISLAND_BLOBS } from './islandBlobs'
 import type { CountryFeature } from './useWorldGlobe'
 
 const WIDTH = 1280
@@ -30,84 +31,12 @@ const SPHERE_PATH = path({ type: 'Sphere' }) ?? undefined
 // JetPunk's trick for micro-states (Nauru, Tuvalu, etc.): their real
 // coastline is a pixel or less wide at this map's scale, and for scattered
 // island nations the individual islands are too small/far apart to read as
-// one country at all. Anything under this total projected area (viewBox
-// px², at the default un-zoomed scale) gets a translucent circle "blob"
-// rendered underneath its real path — both as a bigger click target and as
-// a visible territory outline where the real coastline alone doesn't read
-// as one.
-//
-// Area, not bounding-box size, is what decides eligibility — a bounding box
-// alone mistakes "spread out" for "big": Tuvalu/Marshall Islands/Kiribati
-// are scattered atolls whose combined bounding box spans a huge chunk of
-// the Pacific even though every individual island inside is sub-pixel.
-// Measured against real country areas (Nauru/Tuvalu/Kiribati cluster under
-// ~1.2px², Comoros and up are 2px²+ and have an actually-clickable
-// landmass), 1.5 sits in the gap between them.
-const MIN_CLICKABLE_AREA = 1.5
-
-// For an eligible country whose islands are genuinely local (bounding-box
-// span under this), the blob is sized to enclose that whole span, so it
-// reads as "this circle is the country" rather than a same-size dot
-// everywhere. Above this span the spread is either a real ocean-scale
-// distance (Kiribati's Gilbert/Line/Phoenix groups) or a bounding-box
-// antimeridian artifact (Kiribati's own bbox measures 1248px wide this
-// way, though no individual part is anywhere near that) — either way, one
-// circle can't sensibly enclose it, so it falls back to a small fixed-size
-// dot on the largest single island instead, same as a point-like
-// single-island state (Nauru, Monaco) gets.
-const ENCLOSE_MAX_SPAN = 60
-const MIN_BLOB_RADIUS = 6
-const MAX_BLOB_RADIUS = 48
-// Extra radius beyond the bounding box's own half-diagonal so the circle
-// has a little breathing room past the outermost island, instead of being
-// flush against it.
-const BLOB_PADDING = 4
+// one country at all. ISLAND_BLOBS (see islandBlobs.ts for how it's derived
+// and why it's a fixed, precomputed list rather than a runtime size check)
+// gives those countries a translucent oval "blob" rendered underneath their
+// real path — both as a bigger click target and as a visible territory
+// outline where the real coastline alone doesn't read as one.
 const BLOB_COLOR = 'rgba(227, 236, 233, 0.18)'
-
-// A scattered country's own centroid (area-weighted across every island)
-// can land in open ocean between its parts — useless as a click target.
-// The largest individual part's own centroid always lands on (or very
-// near) actual land, so dot-mode blobs use that instead.
-function largestPartCentroid(country: CountryFeature): [number, number] {
-  if (country.geometry.type === 'Polygon') return path.centroid(country)
-  let bestArea = -1
-  let bestCoordinates: (typeof country.geometry.coordinates)[number] | null = null
-  for (const coordinates of country.geometry.coordinates) {
-    const area = Math.abs(path.area({ type: 'Polygon', coordinates }))
-    if (area > bestArea) {
-      bestArea = area
-      bestCoordinates = coordinates
-    }
-  }
-  return bestCoordinates ? path.centroid({ type: 'Polygon', coordinates: bestCoordinates }) : path.centroid(country)
-}
-
-interface ClickTargetBlob {
-  name: string
-  cx: number
-  cy: number
-  r: number
-}
-
-function clickTargetBlob(country: CountryFeature): ClickTargetBlob | null {
-  const area = Math.abs(path.area(country))
-  if (!Number.isFinite(area) || area >= MIN_CLICKABLE_AREA) return null
-
-  const bounds = path.bounds(country)
-  const [[x0, y0], [x1, y1]] = bounds
-  const width = x1 - x0
-  const height = y1 - y0
-  const span = Math.max(width, height)
-
-  if (Number.isFinite(span) && span > 0 && span <= ENCLOSE_MAX_SPAN) {
-    const r = Math.min(MAX_BLOB_RADIUS, Math.max(MIN_BLOB_RADIUS, Math.hypot(width / 2, height / 2) + BLOB_PADDING))
-    return { name: country.properties.NAME, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, r }
-  }
-
-  const [cx, cy] = largestPartCentroid(country)
-  if (!Number.isFinite(cx) || !Number.isFinite(cy)) return null
-  return { name: country.properties.NAME, cx, cy, r: MIN_BLOB_RADIUS }
-}
 
 interface WorldMap2DProps {
   // Fired once, the first time the country data finishes loading — lets a
@@ -182,12 +111,9 @@ function WorldMap2D({ onCountriesLoaded, onCountryClick, countryFill }: WorldMap
     }
   }, [])
 
-  // Only worth computing (and only rendered) when clicks actually matter —
-  // the blank sandbox has nothing to click, so it stays exactly as before.
-  const clickTargetBlobs = useMemo(() => {
-    if (!onCountryClick) return []
-    return countries.flatMap((country) => clickTargetBlob(country) ?? [])
-  }, [countries, onCountryClick])
+  // Only rendered when clicks actually matter — the blank sandbox has
+  // nothing to click, so it stays exactly as before.
+  const clickTargetBlobs = useMemo(() => (onCountryClick ? ISLAND_BLOBS : []), [onCountryClick])
 
   return (
     <svg
@@ -197,17 +123,15 @@ function WorldMap2D({ onCountriesLoaded, onCountryClick, countryFill }: WorldMap
     >
       <g ref={groupRef} transform={zoomIdentity.toString()}>
         <path d={SPHERE_PATH} fill={OCEAN_COLOR} />
-        {clickTargetBlobs.map(({ name, cx, cy, r }) => (
-          <circle
+        {clickTargetBlobs.map(({ name, cx, cy, rx, ry }) => (
+          <ellipse
             key={`blob-${name}`}
             data-country={name}
             cx={cx}
             cy={cy}
-            r={r}
+            rx={rx}
+            ry={ry}
             fill={countryFill?.(name) ?? BLOB_COLOR}
-            stroke={BORDER_COLOR}
-            strokeWidth={0.75}
-            vectorEffect="non-scaling-stroke"
             onClick={() => onCountryClick?.(name)}
             style={{ cursor: 'pointer' }}
           />
