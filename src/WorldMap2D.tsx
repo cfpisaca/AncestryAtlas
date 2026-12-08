@@ -123,19 +123,6 @@ function WorldMap2D({ onCountriesLoaded, onCountryClick, countryFill }: WorldMap
     >
       <g ref={groupRef} transform={zoomIdentity.toString()}>
         <path d={SPHERE_PATH} fill={OCEAN_COLOR} />
-        {clickTargetBlobs.map(({ name, cx, cy, rx, ry }, index) => (
-          <ellipse
-            key={`blob-${name}-${index}`}
-            data-country={name}
-            cx={cx}
-            cy={cy}
-            rx={rx}
-            ry={ry}
-            fill={countryFill?.(name) ?? BLOB_COLOR}
-            onClick={() => onCountryClick?.(name)}
-            style={{ cursor: 'pointer' }}
-          />
-        ))}
         {countries.map((country) => {
           const name = country.properties.NAME
           return (
@@ -152,6 +139,24 @@ function WorldMap2D({ onCountriesLoaded, onCountryClick, countryFill }: WorldMap
             />
           )
         })}
+        {/* Rendered after (on top of) every country path — a landmark-
+            adjacent dot (Monaco next to France, etc.) needs to be clickable
+            regardless of which side faces the big neighbor's own territory
+            instead of open water; the isolated ocean ovals don't overlap any
+            other country's path anyway, so the order doesn't affect them. */}
+        {clickTargetBlobs.map(({ name, cx, cy, rx, ry }, index) => (
+          <ellipse
+            key={`blob-${name}-${index}`}
+            data-country={name}
+            cx={cx}
+            cy={cy}
+            rx={rx}
+            ry={ry}
+            fill={countryFill?.(name) ?? BLOB_COLOR}
+            onClick={() => onCountryClick?.(name)}
+            style={{ cursor: 'pointer' }}
+          />
+        ))}
       </g>
     </svg>
   )

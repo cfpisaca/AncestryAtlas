@@ -1,10 +1,6 @@
 // Precomputed click-target "blobs" for countries that are too small and/or
-// too scattered to click reliably on WorldMap2D at its default zoom.
-//
-// Three rules, derived by comparing against two JetPunk reference
-// screenshots (which blob isolated ocean nations like Tuvalu/Maldives/
-// Seychelles but never the Caribbean or Monaco/Singapore/Vatican-style
-// enclaves):
+// too scattered to click reliably on WorldMap2D, even after zooming all the
+// way in (8x, WorldMap2D's own scaleExtent cap).
 //
 // 1. Sovereign/guessable only. Pulled from the same CONTINENT_BY_COUNTRY
 //    minus TERRITORY_PARENT filter ClickQuiz itself uses to build its
@@ -12,40 +8,68 @@
 //    Pitcairn...) would be pure clutter, since "Click: Bermuda" can never
 //    actually be the prompt.
 //
-// 2. No other country within NEIGHBOR_SAFE_DISTANCE (8px in this map's own
-//    projected coordinates), checked against every country regardless of
-//    sovereignty. This is what keeps the Caribbean, the European
-//    microstates, and the Asian city-states/enclaves off this list: each
-//    sits right next to another landmass (a big one — France, Italy, China,
-//    Malaysia — or, just as disqualifying, a cluster of other equally tiny
-//    ones), so a blob there would only ever overlap something already
-//    visible. It's also why Samoa and Comoros are NOT on this list despite
-//    being small and remote-looking: each sits a couple of pixels from a
-//    same-size sibling territory (American Samoa, Mayotte) that the real
-//    coastline already renders — zooming to that cluster finds them fine.
+// 2. Every other guessable country under 5px² of total projected area is a
+//    candidate; what it gets then depends on its nearest other country
+//    (any country, any size, by minimum vertex-to-vertex distance):
 //
-// 3. Per-cluster, not per-country. A country's own islands are grouped by
-//    single-linkage clustering (any two parts within MERGE_DISTANCE merge)
-//    before sizing a blob — so Kiribati, whose Gilbert/Phoenix/Line groups
-//    are genuinely thousands of km apart (and whose combined bounding box
-//    measures 1248px wide purely from crossing the antimeridian), gets
-//    three separate, sensibly-sized blobs instead of one undersized dot or
-//    one absurdly large circle. Everything else in this list happens to be
-//    compact enough to stay a single cluster.
+//    - Nothing within 8px: genuinely isolated. Gets the full oval
+//      treatment in rule 3 below (Tuvalu, Seychelles, Palau, ...).
+//
+//    - Something within 8px that's itself tiny (another similarly-small
+//      candidate, or a territory like it): adding a blob here would only
+//      ever overlap that equally-small neighbor, which is exactly the
+//      overlapping-circle clutter this is supposed to fix, not cause — so
+//      it's left with no blob at all, same as before this feature existed.
+//      This is the Caribbean chain (Grenada/Saint Vincent/Saint
+//      Lucia/Dominica/Antigua/Saint Kitts, each a couple of px from
+//      another equally tiny island), and it's why Samoa and Comoros are
+//      NOT on this list despite looking just as small and remote: each
+//      sits a couple of pixels from a same-size sibling territory
+//      (American Samoa, Mayotte) that the real coastline already renders.
+//      Genuinely unsolved: several of these (Barbados, Saint Lucia,
+//      Dominica...) are still only 6-14px even at 8x zoom, i.e. legitimately
+//      hard to click — but one-blob-per-country can't fix that without
+//      recreating the overlap problem, since the whole chain is that small
+//      and that close together. Left as a known gap rather than papering
+//      over it with something that'll just cause the next complaint.
+//
+//    - Something within 8px that's a real landmark (area ≥ 30px², so
+//      obviously a normal full-size country) AND the candidate itself is
+//      still under ~15px on its shorter side even at 8x zoom: this is
+//      Monaco/Vatican City/San Marino/Liechtenstein/Andorra/Malta/
+//      Singapore/Bahrain — each is small enough that knowing which big
+//      neighbor it's next to doesn't actually help you *click* it, so it
+//      gets a small fixed 6px dot on its own largest-part centroid. (A
+//      landmark neighbor that's already big enough to click without help —
+//      Luxembourg next to Germany, São Tomé off the African coast — skips
+//      this; the "too small to click" condition is what triggers it, not
+//      mere proximity to something large.) These dots render on top of
+//      every country path (see WorldMap2D), not underneath like the ocean
+//      ovals, specifically so clicking them isn't at the mercy of whichever
+//      side of the enclave happens to face open water instead of the big
+//      neighbor's own territory.
+//
+// 3. Per-cluster, not per-country, for the genuinely-isolated case. A
+//    country's own islands are grouped by single-linkage clustering (any
+//    two parts within 50px merge) before sizing an oval — so Kiribati,
+//    whose Gilbert/Phoenix/Line groups are genuinely thousands of km apart
+//    (and whose combined bounding box measures 1248px wide purely from
+//    crossing the antimeridian), gets three separate, sensibly-sized ovals
+//    instead of one undersized dot or one absurdly large circle. Everything
+//    else isolated happens to be compact enough to stay a single cluster.
 //
 // cx/cy/rx/ry are in WorldMap2D's own projected pixel space (geoNaturalEarth1
-// fitSize([1280, 666], Sphere) — see WIDTH/HEIGHT there). rx/ry come from
-// each cluster's own projected bounding box (half-width/half-height + 4px
+// fitSize([1280, 666], Sphere) — see WIDTH/HEIGHT there). Oval rx/ry come
+// from each cluster's own projected bounding box (half-width/half-height + 4px
 // padding, clamped to [6, 52]), so a spread-out chain like the Maldives or
-// Federated States of Micronesia renders as an elongated oval along its
-// real orientation instead of a generic circle.
+// Federated States of Micronesia renders as an elongated oval along its real
+// orientation instead of a generic circle; the small landmark-adjacent dots
+// are a fixed rx=ry=6 instead, since there's no "real extent" to trace for a
+// single compact enclave — just a bigger target.
 //
 // Regenerate by rerunning this derivation if countries.json or
 // continents.ts's guessable-country list is ever replaced with different
-// source data: for every guessable country under 5px² of total projected
-// area, cluster its parts (merge distance 50px), drop any cluster whose
-// nearest other country (by minimum vertex-to-vertex distance, any
-// country) is under 8px away, and size what's left as described above.
+// source data.
 export interface IslandBlob {
   name: string
   cx: number
@@ -67,4 +91,19 @@ export const ISLAND_BLOBS: IslandBlob[] = [
   { name: 'Nauru', cx: 1233.53, cy: 335.14, rx: 6, ry: 6 },
   { name: 'Federated States of Micronesia', cx: 1173.91, cy: 302.43, rx: 49.04, ry: 12.89 },
   { name: 'Palau', cx: 1111.81, cy: 310.28, rx: 9.77, ry: 14.59 },
+  // Landmark-adjacent dots (rule 2's third case) — fixed 6px, rendered on
+  // top of every country path, not underneath.
+  { name: 'Monaco', cx: 663.85, cy: 152.57, rx: 6, ry: 6 },
+  // Vatican City and San Marino are only ~8px apart (both embedded in
+  // Italy) — at the usual 6px radius their dots overlap each other by
+  // several px, so these two are shrunk to 4px instead, just enough to
+  // stop overlapping while still being a large improvement over their
+  // actual sub-pixel coastlines.
+  { name: 'Vatican City', cx: 680.49, cy: 160.07, rx: 4, ry: 4 },
+  { name: 'San Marino', cx: 680.07, cy: 151.77, rx: 4, ry: 4 },
+  { name: 'Liechtenstein', cx: 670.22, cy: 138.8, rx: 6, ry: 6 },
+  { name: 'Andorra', cx: 645.06, cy: 157.46, rx: 6, ry: 6 },
+  { name: 'Malta', cx: 688.18, cy: 184.83, rx: 6, ry: 6 },
+  { name: 'Singapore', cx: 1009.08, cy: 327.41, rx: 6, ry: 6 },
+  { name: 'Bahrain', cx: 813.97, cy: 225.55, rx: 6, ry: 6 },
 ]
