@@ -15,20 +15,24 @@
 //    - Nothing within 8px: genuinely isolated. Gets the full oval
 //      treatment in rule 3 below (Tuvalu, Seychelles, Palau, ...).
 //
-//    - Something within 8px that's itself tiny (another similarly-small
-//      candidate, or a territory like it): adding a blob here would only
-//      ever overlap that equally-small neighbor, which is exactly the
-//      overlapping-circle clutter this is supposed to fix, not cause — so
-//      it's left with no blob at all, same as before this feature existed.
-//      This is the Caribbean chain (Grenada/Saint Vincent/Saint
-//      Lucia/Dominica/Antigua/Saint Kitts, each a couple of px from
-//      another equally tiny island), and it's why Samoa and Comoros are
-//      NOT on this list despite looking just as small and remote: each
-//      sits a couple of pixels from a same-size sibling territory
-//      (American Samoa, Mayotte) that the real coastline already renders.
-//      Genuinely unsolved: several of these (Barbados, Saint Lucia,
-//      Dominica...) are still only 6-14px even at 8x zoom, i.e. legitimately
-//      hard to click — but one-blob-per-country can't fix that without
+//    - Something within 8px that's itself tiny AND also guessable (i.e. it
+//      would be a candidate for a blob of its own): adding a blob here
+//      would only ever overlap that equally-small neighbor's own blob,
+//      which is exactly the overlapping-circle clutter this is supposed to
+//      fix, not cause — so it's left with no blob at all, same as before
+//      this feature existed. This is the Caribbean chain (Grenada/Saint
+//      Vincent/Saint Lucia/Dominica/Antigua/Saint Kitts, each a couple of
+//      px from another equally tiny guessable island).
+//
+//      A tiny neighbor that ISN'T guessable (a territory, filtered out by
+//      rule 1) doesn't count here — there's no competing target to collide
+//      with, so the blob goes ahead. Samoa and Comoros both sit a couple
+//      of pixels from a same-size sibling territory (American Samoa,
+//      Mayotte, neither a quiz target), so both get the normal oval
+//      treatment despite looking just as cramped as the Caribbean chain.
+//      Genuinely unsolved: several of the actual Caribbean countries
+//      (Barbados, Saint Lucia, Dominica...) are still only 6-14px even at
+//      8x zoom, i.e. legitimately hard to click — but one-blob-per-country can't fix that without
 //      recreating the overlap problem, since the whole chain is that small
 //      and that close together. Left as a known gap rather than papering
 //      over it with something that'll just cause the next complaint.
@@ -94,6 +98,8 @@ export const ISLAND_BLOBS: IslandBlob[] = [
   { name: 'Nauru', cx: 1233.53, cy: 335.14, rx: 6, ry: 6 },
   { name: 'Federated States of Micronesia', cx: 1173.91, cy: 302.43, rx: 49.04, ry: 12.89 },
   { name: 'Palau', cx: 1111.81, cy: 310.28, rx: 9.77, ry: 14.59 },
+  { name: 'Samoa', cx: 33.44, cy: 389.64, rx: 6.56, ry: 6 },
+  { name: 'Comoros', cx: 794.95, cy: 381.86, rx: 6.28, ry: 6.1 },
   // Landmark-adjacent dots (rule 2's third case) — fixed 6px, rendered on
   // top of every country path, not underneath.
   { name: 'Monaco', cx: 663.85, cy: 152.57, rx: 6, ry: 6 },

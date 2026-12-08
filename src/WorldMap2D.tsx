@@ -86,10 +86,17 @@ function WorldMap2D({ onCountriesLoaded, onCountryClick, countryFill }: WorldMap
   // controls so the two prototypes are a fair comparison. Scale is capped
   // at 1x min (can't zoom out past the default fit) and 8x max.
   //
-  // translateExtent + extent both set to the map's own [0,0]-[WIDTH,HEIGHT]
-  // bounds clamps panning the same way e.g. Google Maps does: the content
-  // can never be dragged far enough to show empty space past its edges, so
-  // it can't be panned out of the box it's sitting in.
+  // extent is the real visible viewport ([0,0]-[WIDTH,HEIGHT]) and stays
+  // exact. translateExtent (the content bound panning is clamped to) gets a
+  // PAN_MARGIN pad beyond that same box — without it, a country sitting
+  // near the antimeridian (Tuvalu, ~9px from the right edge at x=1271) can
+  // never be centered in the viewport at max zoom: centering it needs half
+  // a viewport-width of content on each side (WIDTH/(2*8) = 80px at 8x),
+  // which doesn't exist past the map's own edge, so the hard clamp used to
+  // pin it flush against the frame instead, cutting off half the blob.
+  // Padding the content bound (ocean-colored background shows through the
+  // overscroll, so it's visually seamless) gives just enough room to
+  // actually center near-edge content instead of pinning it to the frame.
   //
   // The transform is applied straight to the <g> DOM node instead of going
   // through React state, so dragging/zooming never triggers a re-render —
@@ -98,9 +105,10 @@ function WorldMap2D({ onCountriesLoaded, onCountryClick, countryFill }: WorldMap
     const svg = svgRef.current
     const group = groupRef.current
     if (!svg || !group) return
+    const PAN_MARGIN = 100
     const behavior = zoom<SVGSVGElement, unknown>()
       .scaleExtent([1, 8])
-      .translateExtent([[0, 0], [WIDTH, HEIGHT]])
+      .translateExtent([[-PAN_MARGIN, -PAN_MARGIN], [WIDTH + PAN_MARGIN, HEIGHT + PAN_MARGIN]])
       .extent([[0, 0], [WIDTH, HEIGHT]])
       .on('zoom', (event) => {
         group.setAttribute('transform', event.transform.toString())
