@@ -123,9 +123,9 @@ function WorldMap2D({ onCountriesLoaded, onCountryClick, countryFill }: WorldMap
     >
       <g ref={groupRef} transform={zoomIdentity.toString()}>
         <path d={SPHERE_PATH} fill={OCEAN_COLOR} />
-        {clickTargetBlobs.map(({ name, cx, cy, rx, ry }) => (
+        {clickTargetBlobs.map(({ name, cx, cy, rx, ry }, index) => (
           <ellipse
-            key={`blob-${name}`}
+            key={`blob-${name}-${index}`}
             data-country={name}
             cx={cx}
             cy={cy}
