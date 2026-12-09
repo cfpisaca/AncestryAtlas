@@ -52,8 +52,13 @@
 //      just a point: this is Monaco/Vatican City/San Marino/
 //      Liechtenstein/Andorra/Malta/Singapore/Bahrain, each small enough
 //      that knowing which big neighbor it's next to doesn't actually help
-//      you *click* it, so it gets a small fixed 6px dot on its own
-//      largest-part centroid. (Luxembourg next to Germany/Belgium/France
+//      you *click* it, so it gets a small fixed 4px dot on its own
+//      largest-part centroid (shrunk from an original 6px — at that size
+//      several of these visibly outsized the small-but-real countries
+//      next to them, e.g. Bahrain's dot dwarfing the Qatar peninsula
+//      beside it at moderate zoom; 4px is still a large improvement over
+//      the sub-pixel reality without reading as "this country is bigger
+//      than it is"). (Luxembourg next to Germany/Belgium/France
 //      is the one landmark-adjacent case that's excluded entirely instead
 //      — its own shape is ~20px on its shorter side even at 8x zoom,
 //      already big enough to click without help, so neither a dot nor an
@@ -73,17 +78,38 @@
 //
 // 3. One oval per country, always — even for the genuinely-isolated case.
 //    A country's own islands are grouped by single-linkage clustering (any
-//    two parts within 50px merge) first, so a single stray islet on the far
-//    side of the map can't drag the oval's size or position toward open
-//    ocean; then only the cluster holding the most total land area is kept.
-//    This is why Kiribati — whose Gilbert/Phoenix/Line groups are genuinely
-//    thousands of km apart, and whose combined bounding box measures 1248px
-//    wide purely from crossing the antimeridian — still gets exactly one
-//    oval, sized and placed from its Gilbert Islands group alone (the most
-//    land and the capital, Tarawa), rather than either three separate ovals
-//    or one dot/circle that tries to average three places at once. Every
-//    other isolated country in this list happens to be a single cluster
-//    already, so this only visibly changes Kiribati.
+//    two parts within 50px merge, by true point-to-point distance — bbox-
+//    to-bbox distance is NOT equivalent and can over-merge concave/spread
+//    shapes, which is how an earlier pass here got Kiribati wrong); then
+//    one cluster is kept as "the" oval.
+//
+//    That choice is the most total land area, EXCEPT where it visibly
+//    picks the wrong place — which is exactly what happened to Kiribati at
+//    first: its Line Islands group (Kiritimati/Christmas Island alone is
+//    the single largest atoll in the country by land area) beat its Gilbert
+//    Islands group (the capital, Tarawa, and the real population center) on
+//    raw area, 0.72px² to 0.36px², so the "most area" rule put the oval
+//    thousands of km from where every other Pacific micro-state blob
+//    already sits (Nauru/Marshall Islands/Tuvalu are all right next to the
+//    Gilbert group) — and, worse, the Line Islands cluster is one big
+//    atoll's lagoon, so the oval ended up mostly empty water with barely a
+//    speck of real coastline inside it. The Gilbert cluster has 25 parts
+//    to the Line cluster's 6 — "most parts" is a better tiebreaker than
+//    "most area" when a single oversized island can otherwise outvote an
+//    entire populated archipelago. Kiribati now uses its Gilbert Islands
+//    cluster. (It touches Nauru's dot at the edge; left as is — a few px
+//    of overlap with a tiny 6px dot is far better than being in the wrong
+//    ocean.)
+//
+//    Bahamas hit a related but different problem: its real territory is one
+//    continuous NW-SE chain with no natural cluster gap, but the chain's
+//    own southern tip (Great Inagua, Mayaguana...) runs close enough to
+//    Cuba that enclosing the whole thing made the oval overlap Cuba's own
+//    territory. There's no "wrong cluster" to swap to here — it's all one
+//    real cluster — so the 3 southernmost parts are dropped by hand instead,
+//    the same trade-off as Kiribati: a blob covering most of the country
+//    (including its single largest island) beats a geometrically complete
+//    one that swallows part of a neighboring country.
 //
 // cx/cy/rx/ry are in WorldMap2D's own projected pixel space (geoNaturalEarth1
 // fitSize([1280, 666], Sphere) — see WIDTH/HEIGHT there). Oval rx/ry come
@@ -91,7 +117,7 @@
 // padding, clamped to [6, 52]), so a spread-out chain like the Maldives or
 // Federated States of Micronesia renders as an elongated oval along its real
 // orientation instead of a generic circle; the small landmark-adjacent dots
-// are a fixed rx=ry=6 instead, since there's no "real extent" to trace for a
+// are a fixed rx=ry=4 instead, since there's no "real extent" to trace for a
 // single compact enclave — just a bigger target.
 //
 // Regenerate by rerunning this derivation if countries.json or
@@ -107,7 +133,7 @@ export interface IslandBlob {
 
 export const ISLAND_BLOBS: IslandBlob[] = [
   { name: 'Seychelles', cx: 821.68, cy: 361.88, rx: 21.98, ry: 15.24 },
-  { name: 'Kiribati', cx: 86.92, cy: 346.87, rx: 20.7, ry: 37.3 },
+  { name: 'Kiribati', cx: 1255.66, cy: 332.02, rx: 16.93, ry: 15.94 },
   { name: 'Marshall Islands', cx: 1239.54, cy: 298.08, rx: 13.77, ry: 15.06 },
   { name: 'Cape Verde', cx: 555.71, cy: 267.09, rx: 8.66, ry: 8.91 },
   { name: 'Tonga', cx: 27.04, cy: 409.22, rx: 8.64, ry: 16.16 },
@@ -120,22 +146,22 @@ export const ISLAND_BLOBS: IslandBlob[] = [
   { name: 'Comoros', cx: 794.95, cy: 381.86, rx: 6.28, ry: 6.1 },
   { name: 'Vanuatu', cx: 1228.96, cy: 401.71, rx: 7.07, ry: 16.28 },
   { name: 'Mauritius', cx: 850.72, cy: 396.53, rx: 14.95, ry: 25.02 },
-  { name: 'Bahamas', cx: 377.28, cy: 234.37, rx: 12.68, ry: 16.45 },
+  { name: 'Bahamas', cx: 373.01, cy: 227.42, rx: 8.41, ry: 9.5 },
   { name: 'Solomon Islands', cx: 1211.26, cy: 370.95, rx: 20.35, ry: 14.8 },
   { name: 'São Tomé and Príncipe', cx: 664.76, cy: 329.45, rx: 6, ry: 7.45 },
-  // Landmark-adjacent dots (rule 2's third case) — fixed 6px, rendered on
+  // Landmark-adjacent dots (rule 2's third case) — fixed 4px, rendered on
   // top of every country path, not underneath.
-  { name: 'Monaco', cx: 663.85, cy: 152.57, rx: 6, ry: 6 },
+  { name: 'Monaco', cx: 663.85, cy: 152.57, rx: 4, ry: 4 },
   // Vatican City and San Marino are only ~8px apart (both embedded in
-  // Italy) — at the usual 6px radius their dots overlap each other by
-  // several px, so these two are shrunk to 4px instead, just enough to
-  // stop overlapping while still being a large improvement over their
+  // Italy) — at the base 4px radius their dots would already be close to
+  // touching, so these two are shrunk further to 3px, just enough to stay
+  // clearly separated while still being a large improvement over their
   // actual sub-pixel coastlines.
-  { name: 'Vatican City', cx: 680.49, cy: 160.07, rx: 4, ry: 4 },
-  { name: 'San Marino', cx: 680.07, cy: 151.77, rx: 4, ry: 4 },
-  { name: 'Liechtenstein', cx: 670.22, cy: 138.8, rx: 6, ry: 6 },
-  { name: 'Andorra', cx: 645.06, cy: 157.46, rx: 6, ry: 6 },
-  { name: 'Malta', cx: 688.18, cy: 184.83, rx: 6, ry: 6 },
-  { name: 'Singapore', cx: 1009.08, cy: 327.41, rx: 6, ry: 6 },
-  { name: 'Bahrain', cx: 813.97, cy: 225.55, rx: 6, ry: 6 },
+  { name: 'Vatican City', cx: 680.49, cy: 160.07, rx: 3, ry: 3 },
+  { name: 'San Marino', cx: 680.07, cy: 151.77, rx: 3, ry: 3 },
+  { name: 'Liechtenstein', cx: 670.22, cy: 138.8, rx: 4, ry: 4 },
+  { name: 'Andorra', cx: 645.06, cy: 157.46, rx: 4, ry: 4 },
+  { name: 'Malta', cx: 688.18, cy: 184.83, rx: 4, ry: 4 },
+  { name: 'Singapore', cx: 1009.08, cy: 327.41, rx: 4, ry: 4 },
+  { name: 'Bahrain', cx: 813.97, cy: 225.55, rx: 4, ry: 4 },
 ]
