@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { geoNaturalEarth1, geoPath, select, zoom, zoomIdentity } from 'd3'
 import { feature } from 'topojson-client'
 import type { GeometryCollection, Topology } from 'topojson-specification'
@@ -56,13 +56,6 @@ interface WorldMap2DProps {
   // Per-country fill override. Falls back to the default LAND_COLOR for any
   // name it doesn't return a color for (or when the prop itself is omitted).
   countryFill?: (name: string) => string | undefined
-  // Rendered last, inside the same zoom/pan-transformed <g> as the country
-  // paths — lets a caller (e.g. WorldQuiz's "show missing countries" hint
-  // dots) draw its own overlay in this map's coordinate space (via
-  // projectPoint) that pans/zooms along with everything else, instead of
-  // sitting in a separate layer that drifts out of alignment the moment the
-  // map is panned or zoomed.
-  children?: ReactNode
 }
 
 // Fills whatever box its parent gives it, at the fixed WIDTH:HEIGHT ratio
@@ -71,7 +64,7 @@ interface WorldMap2DProps {
 // before; onCountryClick/countryFill are what turn it into something
 // interactive (e.g. ClickQuiz) without duplicating the projection/zoom/pan
 // plumbing in a second component.
-function WorldMap2D({ onCountriesLoaded, onCountryClick, countryFill, children }: WorldMap2DProps) {
+function WorldMap2D({ onCountriesLoaded, onCountryClick, countryFill }: WorldMap2DProps) {
   const [countries, setCountries] = useState<CountryFeature[]>([])
   const svgRef = useRef<SVGSVGElement>(null)
   const groupRef = useRef<SVGGElement>(null)
@@ -181,7 +174,6 @@ function WorldMap2D({ onCountriesLoaded, onCountryClick, countryFill, children }
             style={{ cursor: 'pointer' }}
           />
         ))}
-        {children}
       </g>
     </svg>
   )
