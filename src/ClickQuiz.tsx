@@ -1,13 +1,20 @@
 import { useCallback, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
+import { Color } from 'three'
 import CaribbeanDetailMap from './CaribbeanDetailMap'
 import CaribbeanPreview from './CaribbeanPreview'
-import { CONTINENT_BY_COUNTRY, COUNTRY_BY_TERRITORY, TERRITORY_PARENT } from './continents'
+import { CONTINENT_BY_COUNTRY, COUNTRY_BY_TERRITORY, TERRITORIES_BY_COUNTRY, TERRITORY_PARENT } from './continents'
+import GlobeStatus from './GlobeStatus'
+import { LAND_COLOR as GLOBE_LAND_COLOR, useWorldGlobe, type CountryFeature } from './useWorldGlobe'
 import WorldMap2D, { MAP_ASPECT_RATIO } from './WorldMap2D'
-import type { CountryFeature } from './useWorldGlobe'
 
 const CORRECT_COLOR = '#4ade80'
 const WRONG_FLASH_COLOR = '#ef4444'
+// Same two colors as THREE.Color instances, for the globe's paintCountry
+// (which takes a Color, not a CSS string) — kept alongside the string
+// versions 2D's countryFill prop uses, rather than converting on every call.
+const CORRECT_COLOR_3D = new Color(CORRECT_COLOR)
+const WRONG_FLASH_COLOR_3D = new Color(WRONG_FLASH_COLOR)
 // How long a wrong click's red flash stays up before the country reverts to
 // its normal color — long enough to register as feedback, short enough not
 // to block the next attempt.
@@ -59,8 +66,23 @@ function ClickQuiz() {
   const [total, setTotal] = useState(0)
   const [countries, setCountries] = useState<CountryFeature[]>([])
   const [showCaribbeanDetail, setShowCaribbeanDetail] = useState(false)
+  const [viewMode, setViewMode] = useState<'2d' | '3d'>('2d')
   const wrongFlashTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
   const correctCloseTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // handleCountryClick (below) needs paintCountry, which useWorldGlobe only
+  // returns once called — but useWorldGlobe needs a click callback to
+  // register at call time. Breaking that circle: a stable forwarding
+  // function goes in now, and the real handler (once it exists, a few lines
+  // down) is kept in sync with this ref every render — same ref-forwarding
+  // useWorldGlobe itself already does for the same reason.
+  const handleCountryClickRef = useRef<(name: string) => void>(() => {})
+  const {
+    containerRef: globeContainerRef,
+    paintCountry,
+    isLoading: globeLoading,
+    loadError: globeLoadError,
+    retry: globeRetry,
+  } = useWorldGlobe({ autoRotate: false, onCountryClick: (name) => handleCountryClickRef.current(name) })
 
   const handleCountriesLoaded = useCallback((loaded: CountryFeature[]) => {
     const guessableNames = loaded
@@ -99,14 +121,26 @@ function ClickQuiz() {
           setTarget(next ?? null)
           return rest
         })
+        // The 2D map picks this up declaratively through countryFill below;
+        // the globe has no such prop (paint is imperative), so it's painted
+        // here instead — both views stay in sync regardless of which one is
+        // actually visible right now, same as BlankMapPrototype keeps both
+        // mounted rather than re-fetching/rebuilding on every view toggle.
+        paintCountry(effectiveName, CORRECT_COLOR_3D)
+        for (const territory of TERRITORIES_BY_COUNTRY[effectiveName] ?? []) paintCountry(territory, CORRECT_COLOR_3D)
         return
       }
       setWrongFlash(name)
+      paintCountry(name, WRONG_FLASH_COLOR_3D)
       if (wrongFlashTimeout.current) clearTimeout(wrongFlashTimeout.current)
-      wrongFlashTimeout.current = setTimeout(() => setWrongFlash(null), WRONG_FLASH_MS)
+      wrongFlashTimeout.current = setTimeout(() => {
+        setWrongFlash(null)
+        paintCountry(name, GLOBE_LAND_COLOR)
+      }, WRONG_FLASH_MS)
     },
-    [target],
+    [target, paintCountry],
   )
+  handleCountryClickRef.current = handleCountryClick
 
   const countryFill = useCallback(
     (name: string) => {
@@ -162,6 +196,14 @@ function ClickQuiz() {
         ← Back to Menu
       </Link>
 
+      <button
+        type="button"
+        onClick={() => setViewMode((m) => (m === '2d' ? '3d' : '2d'))}
+        style={{ ...chromeButtonStyle, right: 16, cursor: 'pointer' }}
+      >
+        Switch to {viewMode === '2d' ? '3D' : '2D'}
+      </button>
+
       <div style={{ ...chromeButtonStyle, position: 'static', fontWeight: 600 }}>
         {isComplete ? `🎉 Complete! ${total}/${total}` : target ? `Click: ${target}` : 'Loading…'}
         {!isComplete && total > 0 && (
@@ -193,14 +235,27 @@ function ClickQuiz() {
           overflow: 'hidden',
         }}
       >
-        <WorldMap2D onCountriesLoaded={handleCountriesLoaded} onCountryClick={handleCountryClick} countryFill={countryFill} />
+        {/* Both views stay mounted at all times and are swapped with CSS
+            display rather than conditional rendering — same reasoning as
+            BlankMapPrototype: unmounting the globe would rebuild its merged
+            land mesh (not cheap) on every single toggle. */}
+        <div style={{ position: 'relative', width: '100%', height: '100%', display: viewMode === '2d' ? 'block' : 'none' }}>
+          <WorldMap2D onCountriesLoaded={handleCountriesLoaded} onCountryClick={handleCountryClick} countryFill={countryFill} />
 
-        {/* Always present, not just when the target happens to be a cramped
-            Caribbean country — showing it conditionally would itself be a
-            tell that the current target is in the Caribbean. */}
-        {countries.length > 0 && !showCaribbeanDetail && (
-          <CaribbeanPreview countries={countries} countryFill={countryFill} onExpand={() => setShowCaribbeanDetail(true)} />
-        )}
+          {/* Always present, not just when the target happens to be a
+              cramped Caribbean country — showing it conditionally would
+              itself be a tell that the current target is in the Caribbean.
+              2D-only: the inset exists to work around the flat projection
+              cramming these islands together, which isn't a problem on the
+              globe (just rotate/zoom in). */}
+          {countries.length > 0 && !showCaribbeanDetail && (
+            <CaribbeanPreview countries={countries} countryFill={countryFill} onExpand={() => setShowCaribbeanDetail(true)} />
+          )}
+        </div>
+        <div style={{ position: 'relative', width: '100%', height: '100%', display: viewMode === '3d' ? 'block' : 'none' }}>
+          <GlobeStatus isLoading={globeLoading} loadError={globeLoadError} retry={globeRetry} />
+          <div ref={globeContainerRef} style={{ width: '100%', height: '100%' }} />
+        </div>
       </div>
 
       {showCaribbeanDetail && (
