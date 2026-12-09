@@ -3,7 +3,7 @@ import { geoCentroid } from 'd3'
 import { Link } from 'react-router-dom'
 import { Color } from 'three'
 import { buildGuessLookup, matchGuess } from './countryAliases'
-import { CONTINENT_BY_COUNTRY, CONTINENT_ORDER, TERRITORY_PARENT, type Continent } from './continents'
+import { CONTINENT_BY_COUNTRY, CONTINENT_ORDER, TERRITORIES_BY_COUNTRY, TERRITORY_PARENT, type Continent } from './continents'
 import GlobeStatus from './GlobeStatus'
 import Sidebar from './Sidebar'
 import { altitudeForCountry, HIGHLIGHT_COLOR, LAND_COLOR, useWorldGlobe, type CountryFeature } from './useWorldGlobe'
@@ -13,27 +13,6 @@ const GUESSED_COLOR = new Color('#4ade80')
 const MISSED_COLOR = new Color('#ef4444')
 const MISSING_POINT_COLOR = '#fbbf24'
 const GAME_DURATION_SECONDS = 15 * 60
-
-// TERRITORY_PARENT's values are short display labels ('US', 'UK'), not
-// necessarily the exact guessable NAME string — everything except those two
-// already matches (e.g. 'France', 'Netherlands' are spelled the same both
-// places), so only the mismatches need mapping.
-const PARENT_LABEL_TO_COUNTRY: Record<string, string> = {
-  US: 'United States of America',
-  UK: 'United Kingdom',
-}
-
-// The inverse of TERRITORY_PARENT: guessing a sovereign country marks its
-// territories (Puerto Rico, Guam, etc.) as complete alongside it — they're
-// not separately guessable, they just ride along with their parent.
-const TERRITORIES_BY_COUNTRY: Record<string, string[]> = {}
-for (const [territory, label] of Object.entries(TERRITORY_PARENT)) {
-  const parent = PARENT_LABEL_TO_COUNTRY[label] ?? label
-  const list = TERRITORIES_BY_COUNTRY[parent] ?? []
-  list.push(territory)
-  TERRITORIES_BY_COUNTRY[parent] = list
-}
-for (const list of Object.values(TERRITORIES_BY_COUNTRY)) list.sort((a, b) => a.localeCompare(b))
 
 // Matches each continent to its own color, both for the guessed-country
 // panels and the remaining-count badges, so they're distinguishable at a

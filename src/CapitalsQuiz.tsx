@@ -3,7 +3,7 @@ import { geoCentroid } from 'd3'
 import { Link } from 'react-router-dom'
 import { Color } from 'three'
 import { buildGuessLookup, matchGuess } from './countryAliases'
-import { CONTINENT_BY_COUNTRY, CONTINENT_ORDER, TERRITORY_PARENT, type Continent } from './continents'
+import { CONTINENT_BY_COUNTRY, CONTINENT_ORDER, TERRITORIES_BY_COUNTRY, TERRITORY_PARENT, type Continent } from './continents'
 import GlobeStatus from './GlobeStatus'
 import Sidebar from './Sidebar'
 import { altitudeForCountry, HIGHLIGHT_COLOR, LAND_COLOR, useWorldGlobe, type CountryFeature } from './useWorldGlobe'
@@ -22,20 +22,6 @@ const CONTINENT_COLOR: Record<Continent, string> = {
   Oceania: '#22d3ee',
   'South America': '#4ade80',
 }
-
-const PARENT_LABEL_TO_COUNTRY: Record<string, string> = {
-  US: 'United States of America',
-  UK: 'United Kingdom',
-}
-
-const TERRITORIES_BY_COUNTRY: Record<string, string[]> = {}
-for (const [territory, label] of Object.entries(TERRITORY_PARENT)) {
-  const parent = PARENT_LABEL_TO_COUNTRY[label] ?? label
-  const list = TERRITORIES_BY_COUNTRY[parent] ?? []
-  list.push(territory)
-  TERRITORIES_BY_COUNTRY[parent] = list
-}
-for (const list of Object.values(TERRITORIES_BY_COUNTRY)) list.sort((a, b) => a.localeCompare(b))
 
 function formatTime(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60)

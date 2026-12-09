@@ -2,7 +2,7 @@ import { useCallback, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import CaribbeanDetailMap from './CaribbeanDetailMap'
 import CaribbeanPreview from './CaribbeanPreview'
-import { CONTINENT_BY_COUNTRY, TERRITORY_PARENT } from './continents'
+import { CONTINENT_BY_COUNTRY, COUNTRY_BY_TERRITORY, TERRITORY_PARENT } from './continents'
 import WorldMap2D, { MAP_ASPECT_RATIO } from './WorldMap2D'
 import type { CountryFeature } from './useWorldGlobe'
 
@@ -44,8 +44,13 @@ function shuffled<T>(items: T[]): T[] {
 // typing it, built on top of WorldMap2D's generic onCountryClick/countryFill
 // props. Only sovereign countries are guessable targets (same filter
 // WorldQuiz uses), so the count matches the rest of the site's "197
-// countries" — territories are still on the map and still clickable, they
-// just never come up as a target, same as clicking ocean.
+// countries" — territories are never themselves a target, same as before.
+// But they're not just inert clutter either: COUNTRY_BY_TERRITORY packages
+// each territory with its sovereign parent exactly like the typing quizzes
+// do (typing "Denmark" there completes Greenland too) — clicking Greenland
+// here counts as clicking Denmark, and once Denmark's been found, Greenland
+// (and every other of its territories) paints green too, via countryFill
+// below.
 function ClickQuiz() {
   const [pool, setPool] = useState<string[]>([])
   const [target, setTarget] = useState<string | null>(null)
@@ -81,8 +86,14 @@ function ClickQuiz() {
   const handleCountryClick = useCallback(
     (name: string) => {
       if (!target) return
-      if (name === target) {
-        setCorrect((prev) => new Set(prev).add(name))
+      // A click on a territory (Greenland, Puerto Rico, ...) counts as a
+      // click on whichever sovereign country it's packaged with — see
+      // COUNTRY_BY_TERRITORY. The flash below still lands on the actual
+      // shape clicked, correct or wrong, so feedback stays right where you
+      // clicked rather than jumping to the parent's own landmass.
+      const effectiveName = COUNTRY_BY_TERRITORY[name] ?? name
+      if (effectiveName === target) {
+        setCorrect((prev) => new Set(prev).add(effectiveName))
         setPool((prevPool) => {
           const [next, ...rest] = shuffled(prevPool)
           setTarget(next ?? null)
@@ -99,7 +110,8 @@ function ClickQuiz() {
 
   const countryFill = useCallback(
     (name: string) => {
-      if (correct.has(name)) return CORRECT_COLOR
+      const effectiveName = COUNTRY_BY_TERRITORY[name] ?? name
+      if (correct.has(effectiveName)) return CORRECT_COLOR
       if (wrongFlash === name) return WRONG_FLASH_COLOR
       return undefined
     },
@@ -114,7 +126,7 @@ function ClickQuiz() {
   // anywhere else.
   const handleCaribbeanDetailClick = useCallback(
     (name: string) => {
-      const wasTarget = name === target
+      const wasTarget = (COUNTRY_BY_TERRITORY[name] ?? name) === target
       handleCountryClick(name)
       if (wasTarget) {
         if (correctCloseTimeout.current) clearTimeout(correctCloseTimeout.current)

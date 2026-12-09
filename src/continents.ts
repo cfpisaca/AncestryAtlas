@@ -329,3 +329,35 @@ export const TERRITORY_PARENT: Record<string, string> = {
   'Falkland Islands': 'UK',
   'French Guiana': 'France',
 }
+
+// TERRITORY_PARENT's values are short display labels ('US', 'UK'), not
+// necessarily the exact guessable NAME string — everything except those two
+// already matches (e.g. 'France', 'Netherlands' are spelled the same both
+// places), so only the mismatches need mapping.
+const PARENT_LABEL_TO_COUNTRY: Record<string, string> = {
+  US: 'United States of America',
+  UK: 'United Kingdom',
+}
+
+// The inverse of TERRITORY_PARENT, grouped by parent: every quiz that treats
+// a territory as "riding along with" its sovereign parent (typing it or
+// clicking it both complete/paint the territory too, without the territory
+// ever being separately guessable) builds this the same way, so it lives
+// here once instead of being recomputed per quiz.
+export const TERRITORIES_BY_COUNTRY: Record<string, string[]> = {}
+for (const [territory, label] of Object.entries(TERRITORY_PARENT)) {
+  const parent = PARENT_LABEL_TO_COUNTRY[label] ?? label
+  const list = TERRITORIES_BY_COUNTRY[parent] ?? []
+  list.push(territory)
+  TERRITORIES_BY_COUNTRY[parent] = list
+}
+for (const list of Object.values(TERRITORIES_BY_COUNTRY)) list.sort((a, b) => a.localeCompare(b))
+
+// The other direction: given a territory's own NAME, what guessable
+// sovereign country does clicking/typing it actually count as? Lets a click
+// quiz treat a click on Greenland as a click on Denmark, the same way typing
+// "Denmark" already completes Greenland in the typing quizzes.
+export const COUNTRY_BY_TERRITORY: Record<string, string> = {}
+for (const [parent, territories] of Object.entries(TERRITORIES_BY_COUNTRY)) {
+  for (const territory of territories) COUNTRY_BY_TERRITORY[territory] = parent
+}
