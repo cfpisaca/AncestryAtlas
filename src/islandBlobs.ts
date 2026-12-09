@@ -155,6 +155,19 @@ export const ISLAND_BLOBS: IslandBlob[] = [
   { name: 'Bahamas', cx: 374.35, cy: 231.39, rx: 9.3, ry: 7.82 },
   { name: 'Solomon Islands', cx: 1211.26, cy: 370.95, rx: 20.35, ry: 14.8 },
   { name: 'São Tomé and Príncipe', cx: 664.76, cy: 329.45, rx: 6, ry: 7.45 },
+  // Fiji doesn't actually fail rule 2's "biggest landmass still cramped at
+  // 8x zoom" test — Viti Levu alone is ~40x32px there, well above the
+  // cramped threshold — so it was correctly left off this list at first.
+  // Added anyway on request: Viti Levu/Vanua Levu still read as two small
+  // flecks among several real archipelagos and blobs in the same stretch of
+  // ocean (Vanuatu, Tonga, Solomon Islands all nearby), so a blob still
+  // helps you find it fast even though it doesn't need the bigger click
+  // target. Oval covers the 3-part main-island cluster (bbox-derived, same
+  // as rule 3); the 4th part — a sliver off in the far west of this map's
+  // projected space — is the same part of Fiji's territory that crosses
+  // the antimeridian, not a second landmass, so it's excluded same as any
+  // other far-flung outlier.
+  { name: 'Fiji', cx: 1266.49, cy: 405.72, rx: 9.74, ry: 10.22 },
   // Landmark-adjacent dots (rule 2's third case) — fixed 4px, rendered on
   // top of every country path, not underneath.
   { name: 'Monaco', cx: 663.85, cy: 152.57, rx: 4, ry: 4 },
