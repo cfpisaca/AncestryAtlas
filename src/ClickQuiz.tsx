@@ -18,23 +18,6 @@ const WRONG_FLASH_MS = 500
 // same beat.
 const CORRECT_CLOSE_DELAY_MS = 500
 
-// The Lesser Antilles chain documented in islandBlobs.ts as a genuinely
-// unsolved click-target problem: each of these sits only a couple of px
-// from another equally tiny *guessable* neighbor, so none of them can get
-// their own enclosing blob without the blobs overlapping each other. A
-// zoomed detail view sidesteps that entirely — dedicating a whole canvas to
-// just this region makes each country individually big enough to click on
-// its own real coastline, no synthetic blob needed.
-const CRAMPED_CARIBBEAN = new Set([
-  'Grenada',
-  'Saint Vincent and the Grenadines',
-  'Barbados',
-  'Saint Lucia',
-  'Dominica',
-  'Antigua and Barbuda',
-  'Saint Kitts and Nevis',
-])
-
 const chromeButtonStyle: CSSProperties = {
   position: 'absolute',
   top: 16,
@@ -147,7 +130,6 @@ function ClickQuiz() {
   }, [])
 
   const isComplete = total > 0 && correct.size === total
-  const targetIsCrampedCaribbean = !!target && CRAMPED_CARIBBEAN.has(target)
 
   return (
     <div
@@ -201,7 +183,10 @@ function ClickQuiz() {
       >
         <WorldMap2D onCountriesLoaded={handleCountriesLoaded} onCountryClick={handleCountryClick} countryFill={countryFill} />
 
-        {targetIsCrampedCaribbean && !showCaribbeanDetail && (
+        {/* Always present, not just when the target happens to be a cramped
+            Caribbean country — showing it conditionally would itself be a
+            tell that the current target is in the Caribbean. */}
+        {countries.length > 0 && !showCaribbeanDetail && (
           <CaribbeanPreview countries={countries} countryFill={countryFill} onExpand={() => setShowCaribbeanDetail(true)} />
         )}
       </div>
