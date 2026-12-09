@@ -7,20 +7,10 @@ interface CaribbeanPreviewProps {
   onExpand: () => void
 }
 
-// Where the Caribbean actually sits on WorldMap2D's own projection (measured
-// by projecting its lon/lat center through that same geoNaturalEarth1/fitSize
-// setup), expressed as a % of the shared box — so this preview can sit right
-// on top of the cramped region it's a close-up of, instead of a generic
-// corner, and stay correctly placed as the box is resized (percentages, not
-// px, scale with it).
-const REGION_LEFT_PCT = 33.1
-const REGION_TOP_PCT = 41.2
-
-// A small picture-in-picture preview sitting right over the cramped region on
-// the main map — the real Caribbean countries are too tiny to click there, so
-// this gives a visual hint ("here's a closer look, right here") that expands
-// into CaribbeanDetailMap on click, rather than a plain text button floating
-// below the map.
+// A small picture-in-picture preview tucked into a corner of the main map —
+// the real Caribbean countries are too tiny to click there, so this gives a
+// visual hint ("here's a closer look") that expands into CaribbeanDetailMap
+// on click, rather than a plain text button floating below the map.
 function CaribbeanPreview({ countries, countryFill, onExpand }: CaribbeanPreviewProps) {
   const { path, visibleCountries } = useCaribbeanIslands(countries)
 
@@ -32,9 +22,8 @@ function CaribbeanPreview({ countries, countryFill, onExpand }: CaribbeanPreview
       title="Caribbean islands are cramped here — click for a closer look"
       style={{
         position: 'absolute',
-        left: `${REGION_LEFT_PCT}%`,
-        top: `${REGION_TOP_PCT}%`,
-        transform: 'translate(-50%, -50%)',
+        left: 12,
+        bottom: 12,
         zIndex: 10,
         width: 110,
         height: 110,

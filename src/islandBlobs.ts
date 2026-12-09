@@ -97,9 +97,12 @@
 //    to the Line cluster's 6 — "most parts" is a better tiebreaker than
 //    "most area" when a single oversized island can otherwise outvote an
 //    entire populated archipelago. Kiribati now uses its Gilbert Islands
-//    cluster. (It touches Nauru's dot at the edge; left as is — a few px
-//    of overlap with a tiny 6px dot is far better than being in the wrong
-//    ocean.)
+//    cluster, centered 2.5px east of that cluster's own bbox center (still
+//    well within it — the real islands only span ±7px around their centroid
+//    against a 16.93px rx) so the oval clears Nauru's dot instead of just
+//    touching it, and as a side effect now fully contains the real Gilbert
+//    chain for the first time (the untouched bbox-centered oval clipped a
+//    couple of its own outermost points).
 //
 //    Bahamas hit a related but different problem: its real territory is one
 //    continuous NW-SE chain with no natural cluster gap, and it's sandwiched
@@ -136,7 +139,7 @@ export interface IslandBlob {
 
 export const ISLAND_BLOBS: IslandBlob[] = [
   { name: 'Seychelles', cx: 821.68, cy: 361.88, rx: 21.98, ry: 15.24 },
-  { name: 'Kiribati', cx: 1255.66, cy: 332.02, rx: 16.93, ry: 15.94 },
+  { name: 'Kiribati', cx: 1258.16, cy: 332.02, rx: 16.93, ry: 15.94 },
   { name: 'Marshall Islands', cx: 1239.54, cy: 298.08, rx: 13.77, ry: 15.06 },
   { name: 'Cape Verde', cx: 555.71, cy: 267.09, rx: 8.66, ry: 8.91 },
   { name: 'Tonga', cx: 27.04, cy: 409.22, rx: 8.64, ry: 16.16 },
