@@ -142,7 +142,10 @@ export const ISLAND_BLOBS: IslandBlob[] = [
   { name: 'Kiribati', cx: 1258.16, cy: 332.02, rx: 16.93, ry: 15.94 },
   { name: 'Marshall Islands', cx: 1239.54, cy: 298.08, rx: 13.77, ry: 15.06 },
   { name: 'Cape Verde', cx: 555.71, cy: 267.09, rx: 8.66, ry: 8.91 },
-  { name: 'Tonga', cx: 27.04, cy: 409.22, rx: 8.64, ry: 16.16 },
+  // ry trimmed from the padded-fit 16.16 (real Tongatapu-to-Vavaʻu chain is
+  // 24.32px tall, so even 14.16 still clears it with 2px to spare) — at the
+  // full padding it touched Samoa's oval just to the north.
+  { name: 'Tonga', cx: 27.04, cy: 409.22, rx: 8.64, ry: 14.16 },
   { name: 'Tuvalu', cx: 1271.17, cy: 364.06, rx: 9.88, ry: 11.7 },
   { name: 'Maldives', cx: 900.4, cy: 310.48, rx: 6, ry: 9.4 },
   { name: 'Nauru', cx: 1233.53, cy: 335.14, rx: 6, ry: 6 },
