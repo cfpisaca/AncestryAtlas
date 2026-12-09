@@ -102,14 +102,17 @@
 //    ocean.)
 //
 //    Bahamas hit a related but different problem: its real territory is one
-//    continuous NW-SE chain with no natural cluster gap, but the chain's
-//    own southern tip (Great Inagua, Mayaguana...) runs close enough to
-//    Cuba that enclosing the whole thing made the oval overlap Cuba's own
-//    territory. There's no "wrong cluster" to swap to here — it's all one
-//    real cluster — so the 3 southernmost parts are dropped by hand instead,
-//    the same trade-off as Kiribati: a blob covering most of the country
-//    (including its single largest island) beats a geometrically complete
-//    one that swallows part of a neighboring country.
+//    continuous NW-SE chain with no natural cluster gap, and it's sandwiched
+//    between two large countries, one at each end — Grand Bahama/Bimini in
+//    the north sit only ~3.5px from Florida, Great Inagua in the south only
+//    ~3.4px from Cuba. Enclosing the whole chain (or even just trimming one
+//    end) made the oval bleed into whichever neighbor was still included.
+//    There's no "wrong cluster" to swap to here — it's all one real
+//    cluster — so both ends are dropped by hand instead, keeping only the
+//    central islands (Andros, New Providence/Nassau, Eleuthera) that have
+//    room to breathe on both sides. Same trade-off as Kiribati: a blob
+//    covering the recognizable middle of the country beats a geometrically
+//    complete one that swallows part of a neighboring country.
 //
 // cx/cy/rx/ry are in WorldMap2D's own projected pixel space (geoNaturalEarth1
 // fitSize([1280, 666], Sphere) — see WIDTH/HEIGHT there). Oval rx/ry come
@@ -146,7 +149,7 @@ export const ISLAND_BLOBS: IslandBlob[] = [
   { name: 'Comoros', cx: 794.95, cy: 381.86, rx: 6.28, ry: 6.1 },
   { name: 'Vanuatu', cx: 1228.96, cy: 401.71, rx: 7.07, ry: 16.28 },
   { name: 'Mauritius', cx: 850.72, cy: 396.53, rx: 14.95, ry: 25.02 },
-  { name: 'Bahamas', cx: 373.01, cy: 227.42, rx: 8.41, ry: 9.5 },
+  { name: 'Bahamas', cx: 374.35, cy: 231.39, rx: 9.3, ry: 7.82 },
   { name: 'Solomon Islands', cx: 1211.26, cy: 370.95, rx: 20.35, ry: 14.8 },
   { name: 'São Tomé and Príncipe', cx: 664.76, cy: 329.45, rx: 6, ry: 7.45 },
   // Landmark-adjacent dots (rule 2's third case) — fixed 4px, rendered on
