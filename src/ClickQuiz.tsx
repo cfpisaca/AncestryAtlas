@@ -12,6 +12,11 @@ const WRONG_FLASH_COLOR = '#ef4444'
 // its normal color — long enough to register as feedback, short enough not
 // to block the next attempt.
 const WRONG_FLASH_MS = 500
+// How long the detail modal stays open after a correct click, so the green
+// "correct" fill on the country you just clicked is actually visible before
+// the modal closes — matches WRONG_FLASH_MS so both outcomes hold for the
+// same beat.
+const CORRECT_CLOSE_DELAY_MS = 500
 
 // The Lesser Antilles chain documented in islandBlobs.ts as a genuinely
 // unsolved click-target problem: each of these sits only a couple of px
@@ -67,6 +72,7 @@ function ClickQuiz() {
   const [countries, setCountries] = useState<CountryFeature[]>([])
   const [showCaribbeanDetail, setShowCaribbeanDetail] = useState(false)
   const wrongFlashTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const correctCloseTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const handleCountriesLoaded = useCallback((loaded: CountryFeature[]) => {
     const guessableNames = loaded
@@ -117,17 +123,28 @@ function ClickQuiz() {
     [correct, wrongFlash],
   )
 
-  // Same click handling as the main map, plus: a correct click here has
-  // nothing left to show (the target just advanced), so close the detail
-  // view. A wrong click just flashes red and leaves it open to try again,
-  // same as a wrong click anywhere else.
+  // Same click handling as the main map, plus: a correct click here closes
+  // the detail view, but not instantly — handleCountryClick advances `target`
+  // in this same tick, so closing immediately meant the modal vanished
+  // before the green "correct" fill was ever visible. A wrong click just
+  // flashes red and leaves it open to try again, same as a wrong click
+  // anywhere else.
   const handleCaribbeanDetailClick = useCallback(
     (name: string) => {
+      const wasTarget = name === target
       handleCountryClick(name)
-      if (name === target) setShowCaribbeanDetail(false)
+      if (wasTarget) {
+        if (correctCloseTimeout.current) clearTimeout(correctCloseTimeout.current)
+        correctCloseTimeout.current = setTimeout(() => setShowCaribbeanDetail(false), CORRECT_CLOSE_DELAY_MS)
+      }
     },
     [handleCountryClick, target],
   )
+
+  const closeCaribbeanDetail = useCallback(() => {
+    if (correctCloseTimeout.current) clearTimeout(correctCloseTimeout.current)
+    setShowCaribbeanDetail(false)
+  }, [])
 
   const isComplete = total > 0 && correct.size === total
   const targetIsCrampedCaribbean = !!target && CRAMPED_CARIBBEAN.has(target)
@@ -194,7 +211,7 @@ function ClickQuiz() {
           countries={countries}
           onCountryClick={handleCaribbeanDetailClick}
           countryFill={countryFill}
-          onClose={() => setShowCaribbeanDetail(false)}
+          onClose={closeCaribbeanDetail}
         />
       )}
     </div>
