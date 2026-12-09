@@ -1,16 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { geoCentroid } from 'd3'
 import { Link } from 'react-router-dom'
 import { Color } from 'three'
 import { buildGuessLookup, matchGuess } from './countryAliases'
-import { CONTINENT_BY_COUNTRY, CONTINENT_ORDER, TERRITORIES_BY_COUNTRY, TERRITORY_PARENT, type Continent } from './continents'
+import { CONTINENT_BY_COUNTRY, CONTINENT_ORDER, COUNTRY_BY_TERRITORY, TERRITORIES_BY_COUNTRY, TERRITORY_PARENT, type Continent } from './continents'
 import GlobeStatus from './GlobeStatus'
 import Sidebar from './Sidebar'
 import { altitudeForCountry, HIGHLIGHT_COLOR, LAND_COLOR, useWorldGlobe, type CountryFeature } from './useWorldGlobe'
 import { useVisibleViewportHeight } from './useVisibleViewportHeight'
+import WorldMap2D, { projectPoint } from './WorldMap2D'
 
-const GUESSED_COLOR = new Color('#4ade80')
-const MISSED_COLOR = new Color('#ef4444')
+// Same two colors as THREE.Color instances (for the globe's imperative
+// paintCountry) and as plain CSS strings (for the 2D map's declarative
+// countryFill) — kept side by side rather than converting on every call,
+// same pattern as ClickQuiz's CORRECT_COLOR/CORRECT_COLOR_3D.
+const GUESSED_COLOR_HEX = '#4ade80'
+const MISSED_COLOR_HEX = '#ef4444'
+const GUESSED_COLOR = new Color(GUESSED_COLOR_HEX)
+const MISSED_COLOR = new Color(MISSED_COLOR_HEX)
 const MISSING_POINT_COLOR = '#fbbf24'
 const GAME_DURATION_SECONDS = 15 * 60
 
@@ -47,6 +54,7 @@ function WorldQuiz() {
   // full reveal without clicking through each one.
   const [expandedContinent, setExpandedContinent] = useState<Continent | null>(null)
   const [lastGuessed, setLastGuessed] = useState<string | null>(null)
+  const [viewMode, setViewMode] = useState<'2d' | '3d'>('3d')
   const inputRef = useRef<HTMLInputElement>(null)
   const visibleHeight = useVisibleViewportHeight()
 
@@ -75,6 +83,20 @@ function WorldQuiz() {
     for (const country of countries) map.set(country.properties.NAME, geoCentroid(country))
     return map
   }, [countries])
+
+  // The 2D map's equivalent of the globe's imperative paintCountry calls —
+  // a territory (e.g. Greenland) isn't itself in `guessed` (only its
+  // sovereign parent, Denmark, ever is), so it's resolved the same way
+  // ClickQuiz's countryFill does before checking.
+  const countryFill2D = useCallback(
+    (name: string) => {
+      const effectiveName = COUNTRY_BY_TERRITORY[name] ?? name
+      if (guessed.has(effectiveName)) return GUESSED_COLOR_HEX
+      if (isGameOver) return MISSED_COLOR_HEX
+      return undefined
+    },
+    [guessed, isGameOver],
+  )
 
   useEffect(() => {
     if (!hasStarted || isPaused || isGameOver) return
@@ -507,8 +529,52 @@ function WorldQuiz() {
         </>
       </Sidebar>
       <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
-        <GlobeStatus isLoading={isLoading} loadError={loadError} retry={retry} />
-        <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
+        <button
+          type="button"
+          onClick={() => setViewMode((m) => (m === '2d' ? '3d' : '2d'))}
+          style={{
+            position: 'absolute',
+            top: 12,
+            right: 12,
+            zIndex: 2,
+            padding: '8px 14px',
+            borderRadius: 8,
+            border: '1px solid rgba(255, 255, 255, 0.2)',
+            background: 'rgba(10, 19, 18, 0.85)',
+            color: '#e3ece9',
+            fontSize: 14,
+            fontFamily: 'inherit',
+            cursor: 'pointer',
+          }}
+        >
+          Switch to {viewMode === '2d' ? '3D' : '2D'}
+        </button>
+
+        {/* Both views stay mounted at all times and are swapped with CSS
+            display rather than conditional rendering — unmounting the globe
+            would rebuild its merged land mesh (not cheap) on every toggle,
+            same reasoning as ClickQuiz/BlankMapPrototype. */}
+        <div style={{ position: 'relative', width: '100%', height: '100%', display: viewMode === '2d' ? 'block' : 'none' }}>
+          <WorldMap2D countryFill={countryFill2D}>
+            {showMissing &&
+              missingPoints.map(({ name, lat, lng }) => {
+                const isGuessedPoint = guessed.has(name)
+                if (!isGameOver && isGuessedPoint) return null
+                const projected = projectPoint(lng, lat)
+                if (!projected) return null
+                const [x, y] = projected
+                return (
+                  <circle key={name} cx={x} cy={y} r={3} fill={MISSING_POINT_COLOR} stroke="rgba(0, 0, 0, 0.4)" strokeWidth={0.5}>
+                    {isGameOver && <title>{name}</title>}
+                  </circle>
+                )
+              })}
+          </WorldMap2D>
+        </div>
+        <div style={{ position: 'relative', width: '100%', height: '100%', display: viewMode === '3d' ? 'block' : 'none' }}>
+          <GlobeStatus isLoading={isLoading} loadError={loadError} retry={retry} />
+          <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
+        </div>
       </div>
     </div>
   )
