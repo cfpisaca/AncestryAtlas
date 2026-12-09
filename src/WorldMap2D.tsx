@@ -28,15 +28,6 @@ const projection = geoNaturalEarth1().fitSize([WIDTH, HEIGHT], { type: 'Sphere' 
 const path = geoPath(projection)
 const SPHERE_PATH = path({ type: 'Sphere' }) ?? undefined
 
-// Exposed so a caller that needs to draw its own overlay in this exact
-// coordinate space (e.g. WorldQuiz's 2D "show missing countries" hint dots)
-// can project a lon/lat into the same pixel space this map's own paths use,
-// without duplicating the projection setup above.
-export function projectPoint(lng: number, lat: number): [number, number] | null {
-  return projection([lng, lat])
-}
-export { WIDTH as MAP_WIDTH, HEIGHT as MAP_HEIGHT }
-
 // JetPunk's trick for micro-states (Nauru, Tuvalu, etc.): their real
 // coastline is a pixel or less wide at this map's scale, and for scattered
 // island nations the individual islands are too small/far apart to read as

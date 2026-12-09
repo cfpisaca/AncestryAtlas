@@ -143,10 +143,7 @@ function paintRange(colorAttribute: BufferAttribute, range: VertexRange | undefi
 // merged world mesh, and exposes paintCountry so each mode can recolor
 // countries however its own game logic needs without knowing anything about
 // the underlying mesh/vertex-range plumbing.
-export function useWorldGlobe({
-  autoRotate = true,
-  onCountryClick,
-}: { autoRotate?: boolean; onCountryClick?: (name: string) => void } = {}) {
+export function useWorldGlobe({ autoRotate = true }: { autoRotate?: boolean } = {}) {
   const containerRef = useRef<HTMLDivElement>(null)
   const globeRef = useRef<GlobeInstance | null>(null)
   const worldGroupRef = useRef<Group | null>(null)
@@ -154,14 +151,6 @@ export function useWorldGlobe({
     null,
   )
   const [countries, setCountries] = useState<CountryFeature[]>([])
-  // Read via ref inside onPolygonClick rather than as an effect dependency —
-  // callers (e.g. ClickQuiz) rebuild this callback every time the current
-  // target changes, and that's not a reason to tear down/rebuild the click
-  // layer itself, only to call whichever version is current when a click
-  // actually happens.
-  const onCountryClickRef = useRef(onCountryClick)
-  onCountryClickRef.current = onCountryClick
-  const hasClickHandler = !!onCountryClick
   // Tracks the land mesh itself, not just the fetch: buildWorldLayer merges
   // geometry for ~250 countries synchronously and can take noticeably
   // longer than the fetch, so isLoading below stays true through that work
@@ -239,10 +228,6 @@ export function useWorldGlobe({
     globe.pointOfView({ lat: 20, lng: 0, altitude: 2.2 })
     globe.controls().autoRotate = initialAutoRotateRef.current
     globe.controls().autoRotateSpeed = 0.4
-    // Always wired, harmless when no caller ever populates polygonsData
-    // below (nothing to click) — reads the latest callback via the ref
-    // above, never needs rebinding itself.
-    globe.onPolygonClick((polygon) => onCountryClickRef.current?.((polygon as CountryFeature).properties.NAME))
 
     globeRef.current = globe
 
@@ -263,36 +248,6 @@ export function useWorldGlobe({
       globeRef.current = null
     }
   }, [])
-
-  // A second, fully invisible polygon layer over the same country data,
-  // purely for click hit-testing — three-globe's own per-polygon picking
-  // (onPolygonClick), rather than reverse-mapping a raycast hit on the
-  // merged mesh back to a vertex range. Layering a SECOND VISIBLE mesh here
-  // was already tried and rejected for the land layer itself (two
-  // separately-triangulated copies of the same coastline z-fight, see
-  // buildWorldLayer's own comment) — but that problem is about overlapping
-  // pixels on screen, which a fully transparent layer never produces.
-  // Raycasting doesn't care about opacity, so this costs nothing visually
-  // while still being a real, pickable object. Gated on hasClickHandler so
-  // every mode that doesn't need clicking (WorldQuiz, CapitalsQuiz,
-  // GlobeExplorer) never pays for it at all.
-  useEffect(() => {
-    const globe = globeRef.current
-    if (!globe) return
-    // three-globe's polygon layer keys each country's own mesh by `d.id`
-    // (not configurable via globe.gl's public API) — topojson-client never
-    // sets `.id` on the features it produces, so every country's `id` was
-    // the same `undefined`, collapsing all 242 into a single reused mesh
-    // that only ever showed/clicked as whichever country updated it last.
-    // Giving each datum its own id (name is already unique) fixes that.
-    const polygonData = hasClickHandler ? countries.map((c) => ({ ...c, id: c.properties.NAME })) : []
-    globe
-      .polygonsData(polygonData)
-      .polygonCapColor(() => 'rgba(0,0,0,0)')
-      .polygonSideColor(() => 'rgba(0,0,0,0)')
-      .polygonStrokeColor(() => null)
-      .polygonAltitude(POLYGON_ALTITUDE)
-  }, [countries, hasClickHandler])
 
   useEffect(() => {
     const globe = globeRef.current
