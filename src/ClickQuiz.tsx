@@ -1,5 +1,7 @@
-import { useCallback, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
+import CaribbeanDetailMap from './CaribbeanDetailMap'
+import CaribbeanPreview from './CaribbeanPreview'
 import { CONTINENT_BY_COUNTRY, TERRITORY_PARENT } from './continents'
 import WorldMap2D, { MAP_ASPECT_RATIO } from './WorldMap2D'
 import type { CountryFeature } from './useWorldGlobe'
@@ -10,6 +12,23 @@ const WRONG_FLASH_COLOR = '#ef4444'
 // its normal color — long enough to register as feedback, short enough not
 // to block the next attempt.
 const WRONG_FLASH_MS = 500
+
+// The Lesser Antilles chain documented in islandBlobs.ts as a genuinely
+// unsolved click-target problem: each of these sits only a couple of px
+// from another equally tiny *guessable* neighbor, so none of them can get
+// their own enclosing blob without the blobs overlapping each other. A
+// zoomed detail view sidesteps that entirely — dedicating a whole canvas to
+// just this region makes each country individually big enough to click on
+// its own real coastline, no synthetic blob needed.
+const CRAMPED_CARIBBEAN = new Set([
+  'Grenada',
+  'Saint Vincent and the Grenadines',
+  'Barbados',
+  'Saint Lucia',
+  'Dominica',
+  'Antigua and Barbuda',
+  'Saint Kitts and Nevis',
+])
 
 const chromeButtonStyle: CSSProperties = {
   position: 'absolute',
@@ -45,16 +64,19 @@ function ClickQuiz() {
   const [correct, setCorrect] = useState<Set<string>>(new Set())
   const [wrongFlash, setWrongFlash] = useState<string | null>(null)
   const [total, setTotal] = useState(0)
+  const [countries, setCountries] = useState<CountryFeature[]>([])
+  const [showCaribbeanDetail, setShowCaribbeanDetail] = useState(false)
   const wrongFlashTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const handleCountriesLoaded = useCallback((countries: CountryFeature[]) => {
-    const guessableNames = countries
+  const handleCountriesLoaded = useCallback((loaded: CountryFeature[]) => {
+    const guessableNames = loaded
       .map((c) => c.properties.NAME)
       .filter((name) => name in CONTINENT_BY_COUNTRY && !(name in TERRITORY_PARENT))
     const [first, ...rest] = shuffled(guessableNames)
     setTotal(guessableNames.length)
     setTarget(first ?? null)
     setPool(rest)
+    setCountries(loaded)
   }, [])
 
   const restart = useCallback(() => {
@@ -95,7 +117,20 @@ function ClickQuiz() {
     [correct, wrongFlash],
   )
 
+  // Same click handling as the main map, plus: a correct click here has
+  // nothing left to show (the target just advanced), so close the detail
+  // view. A wrong click just flashes red and leaves it open to try again,
+  // same as a wrong click anywhere else.
+  const handleCaribbeanDetailClick = useCallback(
+    (name: string) => {
+      handleCountryClick(name)
+      if (name === target) setShowCaribbeanDetail(false)
+    },
+    [handleCountryClick, target],
+  )
+
   const isComplete = total > 0 && correct.size === total
+  const targetIsCrampedCaribbean = !!target && CRAMPED_CARIBBEAN.has(target)
 
   return (
     <div
@@ -137,6 +172,7 @@ function ClickQuiz() {
 
       <div
         style={{
+          position: 'relative',
           width: '90%',
           maxWidth: 1100,
           aspectRatio: MAP_ASPECT_RATIO,
@@ -147,7 +183,20 @@ function ClickQuiz() {
         }}
       >
         <WorldMap2D onCountriesLoaded={handleCountriesLoaded} onCountryClick={handleCountryClick} countryFill={countryFill} />
+
+        {targetIsCrampedCaribbean && !showCaribbeanDetail && (
+          <CaribbeanPreview countries={countries} countryFill={countryFill} onExpand={() => setShowCaribbeanDetail(true)} />
+        )}
       </div>
+
+      {showCaribbeanDetail && (
+        <CaribbeanDetailMap
+          countries={countries}
+          onCountryClick={handleCaribbeanDetailClick}
+          countryFill={countryFill}
+          onClose={() => setShowCaribbeanDetail(false)}
+        />
+      )}
     </div>
   )
 }
