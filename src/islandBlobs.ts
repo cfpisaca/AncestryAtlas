@@ -8,9 +8,17 @@
 //    Pitcairn...) would be pure clutter, since "Click: Bermuda" can never
 //    actually be the prompt.
 //
-// 2. Every other guessable country under 5px² of total projected area is a
-//    candidate; what it gets then depends on its nearest other country
-//    (any country, any size, by minimum vertex-to-vertex distance):
+// 2. A candidate is any guessable country whose biggest single landmass is
+//    still cramped even at 8x zoom. Total projected area alone is a bad
+//    proxy for this: a scattered chain of many small islands can add up to
+//    a moderate total while no single piece of it is big enough to read as
+//    the country. Vanuatu is the clearest example — 11 separate islands,
+//    13.76px² of total area (above what an area-only cutoff used to
+//    require), but the single biggest island is only 2.1x4.3px, ~17px on
+//    its long side even zoomed all the way in. Solomon Islands and Bahamas
+//    are the same shape of problem. What a candidate gets then depends on
+//    its nearest other country (any country, any size, by minimum
+//    vertex-to-vertex distance):
 //
 //    - Nothing within 8px: genuinely isolated. Gets the full oval
 //      treatment in rule 3 below (Tuvalu, Seychelles, Palau, ...).
@@ -38,20 +46,30 @@
 //      over it with something that'll just cause the next complaint.
 //
 //    - Something within 8px that's a real landmark (area ≥ 30px², so
-//      obviously a normal full-size country) AND the candidate itself is
-//      still under ~15px on its shorter side even at 8x zoom: this is
-//      Monaco/Vatican City/San Marino/Liechtenstein/Andorra/Malta/
-//      Singapore/Bahrain — each is small enough that knowing which big
-//      neighbor it's next to doesn't actually help you *click* it, so it
-//      gets a small fixed 6px dot on its own largest-part centroid. (A
-//      landmark neighbor that's already big enough to click without help —
-//      Luxembourg next to Germany, São Tomé off the African coast — skips
-//      this; the "too small to click" condition is what triggers it, not
-//      mere proximity to something large.) These dots render on top of
-//      every country path (see WorldMap2D), not underneath like the ocean
-//      ovals, specifically so clicking them isn't at the mercy of whichever
-//      side of the enclave happens to face open water instead of the big
-//      neighbor's own territory.
+//      obviously a normal full-size country) AND the candidate's own
+//      derived oval (rule 3) would still clamp to (or near) the 6px
+//      minimum on both axes — i.e. there's no real "shape" left to trace,
+//      just a point: this is Monaco/Vatican City/San Marino/
+//      Liechtenstein/Andorra/Malta/Singapore/Bahrain, each small enough
+//      that knowing which big neighbor it's next to doesn't actually help
+//      you *click* it, so it gets a small fixed 6px dot on its own
+//      largest-part centroid. (Luxembourg next to Germany/Belgium/France
+//      is the one landmark-adjacent case that's excluded entirely instead
+//      — its own shape is ~20px on its shorter side even at 8x zoom,
+//      already big enough to click without help, so neither a dot nor an
+//      oval gets added.) These dots render on top of every country path
+//      (see WorldMap2D), not underneath like the ocean ovals, specifically
+//      so clicking them isn't at the mercy of whichever side of the
+//      enclave happens to face open water instead of the big neighbor's
+//      own territory.
+//
+//      A landmark neighbor that's close but NOT cramped on its own terms —
+//      Solomon Islands is 1.73px from Papua New Guinea, São Tomé and
+//      Príncipe is 6.73px from Equatorial Guinea — just gets the ordinary
+//      rule 3 oval. Being next to something big is neutral-to-helpful for
+//      *finding* the country; it only becomes a problem worth a dot when
+//      the candidate is so small there's no real oval to draw in the
+//      first place.
 //
 // 3. One oval per country, always — even for the genuinely-isolated case.
 //    A country's own islands are grouped by single-linkage clustering (any
@@ -100,6 +118,11 @@ export const ISLAND_BLOBS: IslandBlob[] = [
   { name: 'Palau', cx: 1111.81, cy: 310.28, rx: 9.77, ry: 14.59 },
   { name: 'Samoa', cx: 33.44, cy: 389.64, rx: 6.56, ry: 6 },
   { name: 'Comoros', cx: 794.95, cy: 381.86, rx: 6.28, ry: 6.1 },
+  { name: 'Vanuatu', cx: 1228.96, cy: 401.71, rx: 7.07, ry: 16.28 },
+  { name: 'Mauritius', cx: 850.72, cy: 396.53, rx: 14.95, ry: 25.02 },
+  { name: 'Bahamas', cx: 377.28, cy: 234.37, rx: 12.68, ry: 16.45 },
+  { name: 'Solomon Islands', cx: 1211.26, cy: 370.95, rx: 20.35, ry: 14.8 },
+  { name: 'São Tomé and Príncipe', cx: 664.76, cy: 329.45, rx: 6, ry: 7.45 },
   // Landmark-adjacent dots (rule 2's third case) — fixed 6px, rendered on
   // top of every country path, not underneath.
   { name: 'Monaco', cx: 663.85, cy: 152.57, rx: 6, ry: 6 },
